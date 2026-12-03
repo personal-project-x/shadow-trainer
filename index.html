@@ -84,11 +84,33 @@
   .top-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
   .top-bar-btn { padding: 10px 4px; font-size: 12px; font-weight: 600; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer; -webkit-appearance: none; transition: all 0.15s; line-height: 1.3; }
   .top-bar-btn.active { background: var(--accent); color: #fff; border-color: transparent; }
-  .note-tabs { margin-bottom: 12px; }
-  .note-tabs .seg-btn { flex: 1; font-size: 13px; padding: 10px 6px; }
+  .note-tabs { margin-bottom: 12px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .note-tabs .seg-btn { font-size: 12px; padding: 10px 2px; white-space: nowrap; }
+  .drill-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .drill-prog { font-size: 12px; color: var(--muted); }
+  .drill-card { padding: 22px 18px; min-height: 180px; }
+  .drill-label { font-size: 11px; font-weight: 700; color: var(--accent2); letter-spacing: 0.04em; margin-bottom: 12px; }
+  .drill-sub { font-size: 12px; font-weight: 700; color: var(--muted); margin: 16px 0 8px 2px; }
+  .drill-jp { font-size: 19px; font-weight: 600; line-height: 1.5; color: var(--text); margin-bottom: 10px; }
+  .drill-said { font-size: 18px; }
+  .drill-fixed { font-size: 19px; font-weight: 600; }
+  .drill-hint { font-size: 12px; color: var(--muted); margin-top: 14px; }
+  .drill-ex { font-size: 14px; line-height: 1.6; color: var(--text); margin-bottom: 8px; font-style: italic; }
+  .drill-tip { font-size: 12px; line-height: 1.6; color: var(--muted); margin-bottom: 10px; }
+  .drill-bottom { margin-top: 6px; margin-bottom: 18px; }
+  .drill-big { font-size: 15px; font-weight: 700; padding: 16px 8px; }
+  .drill-type { cursor: pointer; }
+  .drill-type .note-head { margin-bottom: 6px; flex-wrap: nowrap; }
+  .drill-type .note-title { font-size: 14px; }
+  .drill-numdisp { font-size: 40px; font-weight: 700; text-align: center; color: var(--text); margin: 10px 0 14px; letter-spacing: 0.02em; }
+  .drill-num-btn { font-size: 30px; font-weight: 700; padding: 22px 8px; border-radius: 14px; }
+  .note-del { font-family: var(--font); font-size: 11px; padding: 8px 10px; border-radius: 9px; border: 1px solid rgba(248,113,113,0.35); background: transparent; color: var(--red); cursor: pointer; -webkit-appearance: none; }
+  .note-del.armed { background: var(--red); color: #0f0f13; }
   .note-import { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
   .note-file-btn { display: inline-block; font-size: 13px; font-weight: 600; padding: 11px 16px; border-radius: 10px; border: 1px solid var(--accent); background: var(--surface); color: var(--text); cursor: pointer; }
   .note-file-btn input { display: none; }
+  .note-upd { font-family: var(--font); font-size: 12px; font-weight: 600; padding: 9px 14px; border-radius: 9px; border: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer; -webkit-appearance: none; }
+  .note-paste { width: 100%; box-sizing: border-box; height: 92px; font-family: var(--font); font-size: 12px; line-height: 1.5; padding: 10px 12px; margin-bottom: 8px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); -webkit-appearance: none; resize: vertical; }
   .note-msg { font-size: 11px; color: var(--muted); flex: 1; min-width: 120px; line-height: 1.5; }
   .note-focus { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; margin-bottom: 10px; border: 1px solid var(--accent); border-radius: 10px; background: var(--surface); }
   .note-focus-label { font-size: 12px; font-weight: 700; color: var(--text); }
@@ -332,14 +354,12 @@
       <button class="seg-btn active" id="nt-corr" onclick="noteTab('corr')">📝 指摘一覧</button>
       <button class="seg-btn" id="nt-rule" onclick="noteTab('rule')">📚 ルール集</button>
       <button class="seg-btn" id="nt-lesson" onclick="noteTab('lesson')">📅 レッスン別</button>
+      <button class="seg-btn" id="nt-weak" onclick="noteTab('weak')">🎯 苦手ドリル</button>
+      <button class="seg-btn" id="nt-phrase" onclick="noteTab('phrase')">💡 教わった表現</button>
     </div>
 
-    <div class="note-import">
-      <label class="note-file-btn">📂 手元のTSVを取り込む
-        <input type="file" id="note-file" accept=".tsv,.txt,.csv,text/plain,text/tab-separated-values" multiple onchange="noteImport(event)">
-      </label>
-      <div class="note-msg" id="note-msg"></div>
-    </div>
+    <div id="note-import-wrap"></div>
+    <div class="note-msg" id="note-msg"></div>
 
     <div class="note-focus" id="note-focus-bar" style="display:none">
       <span class="note-focus-label" id="note-focus-label"></span>
@@ -1498,6 +1518,28 @@ let recognition=null,spokenBuf='';
 // ===== 英国英語(en-GB)ボイス選択 2026-07-17追加 =====
 let enGBVoice=null;
 let voiceGender='female';
+
+// ---- iOS: 消音スイッチが入っていても声を出すための解除処理 ----
+// iOS は既定で speechSynthesis を着信音系の扱いにするため、マナーモードで無音になる。
+// 最初のタップで (1) オーディオセッションを playback にし (2) 無音クリップを鳴らして
+// メディア再生に切り替える。
+let audioUnlocked=false;
+function unlockAudio(){
+  if(audioUnlocked)return;
+  audioUnlocked=true;
+  try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
+  try{
+    const a=document.createElement('audio');
+    a.setAttribute('playsinline','');
+    a.src='data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
+    a.volume=0.01;
+    const p=a.play();
+    if(p&&p.catch)p.catch(()=>{});
+  }catch(e){}
+  try{ if(synth){const u=new SpeechSynthesisUtterance(' ');u.volume=0;synth.speak(u);} }catch(e){}
+}
+document.addEventListener('touchend',unlockAudio,true);
+document.addEventListener('click',unlockAudio,true);
 // 読み上げ・採点用に ~ / ... / 末尾記号を除去
 function ttsText(s){
   return String(s||'')
@@ -1710,13 +1752,20 @@ function setDisabled(listen,play,s07,half,stop){
   document.getElementById('btn-stop').disabled=stop;
 }
 function speak(text,rate,onEnd){
-  synth.cancel();
-  const u=new SpeechSynthesisUtterance(ttsText(text));
-  u.lang='en-GB';u.rate=rate;
-  const gv=enGBVoice||pickEnGBVoice();
-  if(gv)u.voice=gv;
-  u.onend=onEnd||null;u.onerror=onEnd||null;
-  synth.speak(u);
+  unlockAudio();
+  const go=()=>{
+    const u=new SpeechSynthesisUtterance(ttsText(text));
+    u.lang='en-GB';u.rate=rate;
+    const gv=enGBVoice||pickEnGBVoice();
+    if(gv)u.voice=gv;
+    u.onend=onEnd||null;u.onerror=onEnd||null;
+    try{synth.resume();}catch(e){}
+    synth.speak(u);
+  };
+  // iOS では cancel() の直後に speak() すると無音になることがあるため、
+  // 鳴っているときだけ止めて、少し待ってから話す。
+  if(synth.speaking||synth.pending){synth.cancel();setTimeout(go,90);}
+  else go();
 }
 function doListen(rate){
   if(recognition){recognition.stop();recognition=null;}
@@ -2067,6 +2116,7 @@ function audioSetStatus(type,msg){
 function waitForSpeech(text,lang,rate){
   return new Promise(resolve=>{
     if(audioStopFlag){resolve();return;}
+    unlockAudio();
     const u=new SpeechSynthesisUtterance(text);
     u.lang=lang;u.rate=rate;
     if(lang.indexOf('ja')===0){
@@ -2097,6 +2147,7 @@ function audioSleep(totalMs,onTick){
   });
 }
 async function audioStart(){
+  unlockAudio();
   getAudioCtx();
   try{
     const primeU=new SpeechSynthesisUtterance('');
@@ -2192,24 +2243,35 @@ let noteCorr=[], noteRules=[], noteLessons=[], noteLearned={};
 let noteTabCur='corr', noteView='list', noteOpen={};
 let noteF={cat:'',teacher:'',status:'',from:'',to:'',lesson:'',focusonly:''};
 let noteFocus=null;
+let noteImportOpen=false;
 let noteLesson=null;      // 開いているレッスンの id
 let noteSweep=false;      // 重点をまとめて振り返る
 let noteSweepSkip=true;   // 覚えたを飛ばす
+let noteWeak=[], notePhrases=[];     // weak.tsv / phrases_learned.tsv
+let drillLog={}, phraseLog={};       // 採点の記録（次に出す日）
+let drillSize=10;
+let weakRun=null, phraseRun=null, numRun=null;
+let noteDelArm=null;
 
 function noteLoad(){
   try{
     noteCorr=JSON.parse(localStorage.getItem('note_corr')||'[]');
     noteRules=JSON.parse(localStorage.getItem('note_rules')||'[]');
     noteLessons=JSON.parse(localStorage.getItem('note_lessons')||'[]');
+    noteWeak=JSON.parse(localStorage.getItem('note_weak')||'[]');
+    notePhrases=JSON.parse(localStorage.getItem('note_phrases')||'[]');
     noteLearned=JSON.parse(localStorage.getItem('note_learned')||'{}');
     noteView=localStorage.getItem('note_view')||'list';
-  }catch(e){noteCorr=[];noteRules=[];noteLessons=[];noteLearned={};}
+  }catch(e){noteCorr=[];noteRules=[];noteLessons=[];noteWeak=[];notePhrases=[];noteLearned={};}
+  drillLoadLogs();
 }
 function noteSave(){
   try{
     localStorage.setItem('note_corr',JSON.stringify(noteCorr));
     localStorage.setItem('note_rules',JSON.stringify(noteRules));
     localStorage.setItem('note_lessons',JSON.stringify(noteLessons));
+    localStorage.setItem('note_weak',JSON.stringify(noteWeak));
+    localStorage.setItem('note_phrases',JSON.stringify(notePhrases));
     localStorage.setItem('note_learned',JSON.stringify(noteLearned));
     localStorage.setItem('note_view',noteView);
   }catch(e){}
@@ -2218,6 +2280,59 @@ function noteEsc(s){
   return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
     .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
+// 1つのテキストに複数の表が入っていても、見出し行（id で始まる行）で切り分ける。
+// これで「3ファイルをまとめた1枚」や「貼り付け」も扱える。
+function noteParseMulti(text){
+  const lines=String(text||'').replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').split('\n');
+  const blocks=[];let cur=null;
+  lines.forEach(l=>{
+    if(l.trim()==='')return;
+    const cells=l.split('\t');
+    if(cells[0].trim()==='id'&&cells.length>=3){
+      cur={head:cells.map(h=>h.trim()),rows:[]};blocks.push(cur);return;
+    }
+    if(!cur)return;
+    const o={};cur.head.forEach((h,i)=>{o[h]=(cells[i]||'').trim();});
+    if(o.id)cur.rows.push(o);
+  });
+  return blocks.filter(b=>b.rows.length);
+}
+// 1ブロックを該当の表に取り込む。取り込めたら見出し名を返す。
+function noteAbsorb(b){
+  const has=k=>b.head.indexOf(k)>=0;
+  if(has('rank')&&has('title')){
+    noteWeak=noteMerge(noteWeak,b.rows).sort((a,b2)=>(Number(a.rank)||99)-(Number(b2.rank)||99));
+    return '苦手の型 '+b.rows.length+'件';
+  }
+  if(has('en')&&has('jp')&&has('example')){
+    notePhrases=noteMerge(notePhrases,b.rows).sort(noteSortPhrase);
+    return '教わった表現 '+b.rows.length+'件';
+  }
+  if(b.head.indexOf('said')>=0&&b.head.indexOf('fixed')>=0){
+    noteCorr=noteMerge(noteCorr,b.rows).sort(noteSortCorr);
+    return '指摘 '+b.rows.length+'件';
+  }
+  if(b.head.indexOf('title')>=0&&b.head.indexOf('rule')>=0){
+    noteRules=noteMerge(noteRules,b.rows).sort((a,b2)=>String(a.id).localeCompare(String(b2.id)));
+    return 'ルール '+b.rows.length+'件';
+  }
+  if(b.head.indexOf('material')>=0&&b.head.indexOf('date')>=0){
+    noteLessons=noteMerge(noteLessons,b.rows).sort(noteSortLesson);
+    return 'レッスン '+b.rows.length+'件';
+  }
+  return null;
+}
+function notePaste(){
+  const ta=document.getElementById('note-paste');
+  const blocks=noteParseMulti(ta.value);
+  if(!blocks.length){document.getElementById('note-msg').textContent='表が見つかりません。見出し行（id から始まる行）ごと貼り付けてください。';return;}
+  const msgs=[];
+  blocks.forEach(b=>{const r=noteAbsorb(b);msgs.push(r||'見出しが合わない表を飛ばしました');});
+  noteSave();ta.value='';noteImportOpen=false;noteRender();
+  document.getElementById('note-msg').textContent=msgs.join(' / ');
+}
+function noteToggleImport(){noteImportOpen=!noteImportOpen;noteRender();}
+function noteHasData(){return noteCorr.length||noteRules.length||noteLessons.length||noteWeak.length||notePhrases.length;}
 function noteParseTSV(text){
   const lines=String(text||'').replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').split('\n').filter(l=>l.trim()!=='');
   if(lines.length<2)return null;
@@ -2232,7 +2347,7 @@ function noteParseTSV(text){
 function noteMerge(cur,rows){
   const map={};
   cur.forEach(r=>{map[r.id]=r;});
-  rows.forEach(r=>{map[r.id]=r;});   // 同じidは新しい内容で上書き
+  rows.forEach(r=>{map[r.id]=Object.assign({},map[r.id]||{},r);});   // 同じidは、ファイルにある列だけ新しい内容で上書き
   return Object.keys(map).map(k=>map[k]);
 }
 function noteSortLesson(a,b){
@@ -2250,31 +2365,22 @@ function noteImport(ev){
   const msgs=[];let done=0;
   const finish=()=>{
     if(++done<files.length)return;
-    noteSave();noteRender();
+    noteSave();noteImportOpen=false;noteRender();
     document.getElementById('note-msg').textContent=msgs.join(' / ');
   };
   files.forEach(f=>{
     const rd=new FileReader();
     rd.onload=()=>{
-      const p=noteParseTSV(rd.result);
-      if(!p||!p.rows.length){msgs.push(f.name+'：読み取れませんでした');}
-      else if(p.head.indexOf('said')>=0&&p.head.indexOf('fixed')>=0){
-        noteCorr=noteMerge(noteCorr,p.rows).sort(noteSortCorr);
-        msgs.push('指摘 '+p.rows.length+'件');
-      }else if(p.head.indexOf('title')>=0&&p.head.indexOf('rule')>=0){
-        noteRules=noteMerge(noteRules,p.rows).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
-        msgs.push('ルール '+p.rows.length+'件');
-      }else if(p.head.indexOf('material')>=0&&p.head.indexOf('date')>=0){
-        noteLessons=noteMerge(noteLessons,p.rows).sort(noteSortLesson);
-        msgs.push('レッスン '+p.rows.length+'件');
-      }else{msgs.push(f.name+'：見出しが合いません');}
+      const blocks=noteParseMulti(rd.result);
+      if(!blocks.length){msgs.push(f.name+'：読み取れませんでした');}
+      else blocks.forEach(b=>{const r=noteAbsorb(b);msgs.push(r||(f.name+'：見出しが合いません'));});
       finish();
     };
     rd.onerror=()=>{msgs.push(f.name+'：読み取れませんでした');finish();};
     rd.readAsText(f);
   });
 }
-function noteTab(t){noteTabCur=t;noteFocus=null;noteLesson=null;noteSweep=false;noteRender();}
+function noteTab(t){noteTabCur=t;noteFocus=null;noteLesson=null;noteSweep=false;noteDelArm=null;noteRender();}
 function noteSetView(v){noteView=v;noteOpen={};noteSave();noteRender();}
 function noteSetF(k,v){noteF[k]=(noteF[k]===v?'':v);noteRender();}
 function noteSetDate(k,v){noteF[k]=v;noteRender();}
@@ -2292,7 +2398,8 @@ function noteToggleOpen(id,ev){
 }
 function noteToggleLearned(id,ev){
   if(ev&&ev.stopPropagation)ev.stopPropagation();
-  if(noteLearned[id])delete noteLearned[id];else noteLearned[id]=1;
+  if(noteLearned[id]){delete noteLearned[id];if(drillLog[id]){drillLog[id].streak=0;drillSaveLogs();}}
+  else noteLearned[id]=1;
   noteSave();noteRender();
 }
 function noteSpeak(txt,ev){
@@ -2331,8 +2438,31 @@ function noteRender(){
   document.getElementById('nt-corr').className='seg-btn'+(noteTabCur==='corr'?' active':'');
   document.getElementById('nt-rule').className='seg-btn'+(noteTabCur==='rule'?' active':'');
   document.getElementById('nt-lesson').className='seg-btn'+(noteTabCur==='lesson'?' active':'');
-  const q=(document.getElementById('note-search').value||'').trim().toLowerCase();
+  document.getElementById('nt-weak').className='seg-btn'+(noteTabCur==='weak'?' active':'');
+  document.getElementById('nt-phrase').className='seg-btn'+(noteTabCur==='phrase'?' active':'');
+  const sb=document.getElementById('note-search');
+  sb.style.display=(noteTabCur==='weak'||(noteTabCur==='phrase'&&phraseRun))?'none':'';
+  const q=(sb.style.display==='none'?'':(sb.value||'')).trim().toLowerCase();
 
+  const iw=document.getElementById('note-import-wrap');
+  if(iw){
+    if(noteHasData()&&!noteImportOpen){
+      iw.innerHTML='<div class="note-import"><button class="note-upd" onclick="noteToggleImport()">⚙️ データを更新</button></div>';
+    }else{
+      iw.innerHTML='<div class="note-import">'+
+        '<label class="note-file-btn">📂 ファイルから'+
+        '<input type="file" id="note-file" accept=".tsv,.txt,.csv,text/plain,text/tab-separated-values" multiple onchange="noteImport(event)">'+
+        '</label>'+
+        (noteHasData()?'<button class="note-upd" onclick="noteToggleImport()">閉じる</button>':'')+
+        '</div>'+
+        '<textarea class="note-paste" id="note-paste" placeholder="ここに貼り付けてもOK（5つの表をまとめて貼れます）"></textarea>'+
+        '<div class="note-import"><button class="note-file-btn" onclick="notePaste()">📋 貼り付けた内容を取り込む</button></div>'+
+        (noteHasData()?'<div class="note-import">'+
+          '<button class="note-del'+(noteDelArm==='corr'?' armed':'')+'" onclick="noteDelete(\'corr\')">'+(noteDelArm==='corr'?'もう一度押すと消えます':'🗑 指摘一覧だけ消す')+'</button>'+
+          '<button class="note-del'+(noteDelArm==='all'?' armed':'')+'" onclick="noteDelete(\'all\')">'+(noteDelArm==='all'?'もう一度押すと消えます':'🗑 データを全部消す')+'</button>'+
+          '</div><div class="note-msg">覚えた・採点の記録は消えません</div>':'');
+    }
+  }
   const fb=document.getElementById('note-focus-bar');
   if(noteFocus&&noteFocus.tab===noteTabCur){
     fb.style.display='flex';
@@ -2342,6 +2472,8 @@ function noteRender(){
 
   if(noteTabCur==='corr')noteRenderCorr(q);
   else if(noteTabCur==='rule')noteRenderRule(q);
+  else if(noteTabCur==='weak')noteRenderWeak();
+  else if(noteTabCur==='phrase')noteRenderPhrase(q);
   else noteRenderLesson(q);
 }
 
@@ -2556,6 +2688,483 @@ function noteRenderRule(q){
     return s+'</div>';
   }).join('');
 }
+
+// ================= 苦手ドリル・教わった表現・数字ドリル（指示書 2026-12-03）=================
+// データ（weak.tsv / phrases_learned.tsv / corrections.tsv の weak・jp 列）は端末の localStorage にだけ置く。
+// コードに埋め込んでいるのは一般的な数字（数字ドリル）だけ。
+
+// ---------- 日付（端末の現地日付で数える）----------
+function noteToday(){
+  const d=new Date();
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function noteAddDays(s,n){
+  const p=String(s).split('-').map(Number);
+  const d=new Date(p[0],p[1]-1,p[2]+n);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function noteDayDiff(a,b){
+  const pa=String(a).split('-').map(Number),pb=String(b).split('-').map(Number);
+  return Math.round((new Date(pb[0],pb[1]-1,pb[2])-new Date(pa[0],pa[1]-1,pa[2]))/86400000);
+}
+function noteNextLabel(r){
+  if(!r)return '';
+  if((r.streak||0)>=3)return '覚えた(おまかせから外れます)';
+  const n=noteDayDiff(noteToday(),r.next);
+  if(n<=0)return '今日';
+  if(n===1)return '明日';
+  return n+'日後';
+}
+function drillSaveLogs(){
+  try{
+    localStorage.setItem('note_drill_log',JSON.stringify(drillLog));
+    localStorage.setItem('note_phrase_log',JSON.stringify(phraseLog));
+    localStorage.setItem('note_drill_size',String(drillSize));
+  }catch(e){}
+}
+function drillLoadLogs(){
+  try{
+    drillLog=JSON.parse(localStorage.getItem('note_drill_log')||'{}');
+    phraseLog=JSON.parse(localStorage.getItem('note_phrase_log')||'{}');
+    const s=Number(localStorage.getItem('note_drill_size')||10);
+    drillSize=[5,10,20].indexOf(s)>=0?s:10;
+  }catch(e){drillLog={};phraseLog={};drillSize=10;}
+}
+
+// ---------- 次に出す日（簡単な間隔反復）----------
+// ✗ → 翌日 / △ → 3日後 / ○ → 前回の間隔の2倍（初めての○は7日後）
+// ○ が3回続いたら「覚えた」扱い
+function srsGrade(log,id,g){
+  const t=noteToday();
+  const r=log[id]||{iv:0,streak:0,ok:0};
+  if(g==='x'){r.iv=1;r.streak=0;}
+  else if(g==='d'){r.iv=3;r.streak=0;}
+  else{r.iv=r.ok?Math.max(1,r.iv||1)*2:7;r.ok=1;r.streak=(r.streak||0)+1;}
+  r.next=noteAddDays(t,r.iv);r.last=t;r.g=g;
+  log[id]=r;
+  return r;
+}
+
+// ---------- 型（weak.tsv）----------
+function weakById(id){return noteWeak.filter(w=>w.id===id)[0]||null;}
+function weakRank(id){const w=weakById(id);const n=Number(w&&w.rank);return n>0?n:99;}
+function weakSorted(){return noteWeak.slice().sort((a,b)=>(Number(a.rank)||99)-(Number(b.rank)||99));}
+function drillItems(){return noteCorr.filter(c=>String(c.weak||'').trim()&&String(c.fixed||'').trim());}
+// 型ごとの重み。rank 1 が rank 5 の2倍出やすい（4/(rank+3)）
+function weakWeight(id){const r=weakRank(id);return r>=99?0.25:4/(r+3);}
+function weightedPick(items,k){
+  const groups={};
+  items.forEach(c=>{(groups[c.weak]=groups[c.weak]||[]).push(c);});
+  Object.keys(groups).forEach(g=>{groups[g]=shuffle(groups[g]);});
+  const out=[];
+  while(out.length<k){
+    const keys=Object.keys(groups).filter(g=>groups[g].length);
+    if(!keys.length)break;
+    const ws=keys.map(weakWeight),sum=ws.reduce((a,b)=>a+b,0);
+    let r=Math.random()*sum,pick=keys[keys.length-1];
+    for(let i=0;i<keys.length;i++){r-=ws[i];if(r<=0){pick=keys[i];break;}}
+    out.push(groups[pick].pop());
+  }
+  return out;
+}
+function dueSorted(items,log){
+  const t=noteToday();
+  return items.filter(c=>log[c.id]&&log[c.id].next<=t)
+    .sort((a,b)=>String(log[a.id].next).localeCompare(String(log[b.id].next)));
+}
+function drillPickAuto(n){
+  const t=noteToday();
+  const pool=drillItems().filter(c=>!noteLearned[c.id]);
+  let out=dueSorted(pool,drillLog).slice(0,n);
+  if(out.length<n)out=out.concat(weightedPick(pool.filter(c=>!drillLog[c.id]),n-out.length));
+  if(out.length<n){
+    const later=pool.filter(c=>drillLog[c.id]&&drillLog[c.id].next>t);
+    out=out.concat(weightedPick(later,n-out.length));
+  }
+  return out;
+}
+function drillPickType(wid,n){
+  const pool=drillItems().filter(c=>c.weak===wid);
+  const due=dueSorted(pool,drillLog);
+  const fresh=shuffle(pool.filter(c=>!drillLog[c.id]));
+  const rest=shuffle(pool.filter(c=>due.indexOf(c)<0&&fresh.indexOf(c)<0));
+  return due.concat(fresh,rest).slice(0,n);
+}
+function phrasePick(n){
+  const t=noteToday();
+  const pool=notePhrases.filter(p=>String(p.en||'').trim()&&!((phraseLog[p.id]||{}).streak>=3));
+  let out=dueSorted(pool,phraseLog).slice(0,n);
+  if(out.length<n)out=out.concat(shuffle(pool.filter(p=>!phraseLog[p.id])).slice(0,n-out.length));
+  if(out.length<n)out=out.concat(shuffle(pool.filter(p=>phraseLog[p.id]&&phraseLog[p.id].next>t)).slice(0,n-out.length));
+  return out;
+}
+
+// ---------- 1回分の練習（苦手ドリル・教わった表現 共通）----------
+function runNew(kind,items,label,again){
+  const q=items.map(it=>({it:it,mode:(kind==='weak'&&String(it.jp||'').trim()&&Math.random()<0.5)?'jp':(kind==='phrase'?'jp':'said'),re:false}));
+  return {kind:kind,label:label,again:again,queue:q,i:0,shown:false,first:{},order:[]};
+}
+function runCur(){return noteTabCur==='phrase'?phraseRun:weakRun;}
+function runReveal(){const r=runCur();if(r){r.shown=true;noteRender();}}
+function runSpeak(which,ev){
+  if(ev&&ev.stopPropagation)ev.stopPropagation();
+  const r=runCur();if(!r)return;const q=r.queue[r.i];if(!q)return;
+  const it=q.it;
+  speak(which==='ex'?it.example:(r.kind==='phrase'?it.en:it.fixed),1.0,null);
+}
+function runGrade(g){
+  const r=runCur();if(!r)return;const q=r.queue[r.i];if(!q)return;
+  const it=q.it;
+  if(!q.re){
+    r.first[it.id]=g;r.order.push(it);
+    const log=r.kind==='phrase'?phraseLog:drillLog;
+    const rec=srsGrade(log,it.id,g);
+    if(r.kind==='weak'&&rec.streak>=3){noteLearned[it.id]=1;noteSave();}
+    // ✗ は同じ回の最後にもう一度（2回目の採点は次に出す日を変えない）
+    if(g==='x')r.queue.push({it:it,mode:q.mode,re:true});
+    drillSaveLogs();
+  }
+  r.i++;r.shown=false;
+  noteRender();
+  const m=document.querySelector('main');if(m)m.scrollTop=0;
+}
+function runQuit(){
+  if(noteTabCur==='phrase')phraseRun=null;else weakRun=null;
+  noteRender();
+}
+function runAgain(){
+  const r=runCur();if(!r)return;
+  const items=r.again();
+  const n=runNew(r.kind,items,r.label,r.again);
+  if(noteTabCur==='phrase')phraseRun=n;else weakRun=n;
+  noteRender();
+}
+function runHTML(r){
+  const log=r.kind==='phrase'?phraseLog:drillLog;
+  // 結果画面
+  if(r.i>=r.queue.length){
+    const f=r.order.map(it=>r.first[it.id]);
+    const cnt=g=>f.filter(x=>x===g).length;
+    let h='<div class="drill-label">'+noteEsc(r.label)+' の結果</div>'+
+      '<div class="result-grid">'+
+      '<div class="result-item"><div class="result-big" style="color:var(--green)">'+cnt('o')+'</div><div class="result-tiny">○</div></div>'+
+      '<div class="result-item"><div class="result-big" style="color:var(--amber)">'+cnt('d')+'</div><div class="result-tiny">△</div></div>'+
+      '<div class="result-item"><div class="result-big" style="color:var(--red)">'+cnt('x')+'</div><div class="result-tiny">✗</div></div>'+
+      '</div>';
+    const miss=r.order.filter(it=>r.first[it.id]!=='o');
+    if(miss.length){
+      h+='<div class="drill-sub">✗ と △ だった問題</div>';
+      miss.forEach(it=>{
+        const g=r.first[it.id];
+        h+='<div class="note-card"><div class="note-head"><span class="note-tag" style="color:'+(g==='x'?'var(--red)':'var(--amber)')+'">'+(g==='x'?'✗':'△')+'</span>'+
+           '<span class="note-meta">次は '+noteEsc(noteNextLabel(log[it.id]))+'</span></div>'+
+           (r.kind==='phrase'
+             ?'<div class="note-point">'+noteEsc(it.jp)+'</div><div class="note-fixed">✅ '+noteEsc(it.en)+'</div>'
+             :'<div class="note-said">❌ '+noteEsc(it.said)+'</div><div class="note-fixed">✅ '+noteEsc(it.fixed)+'</div>')+
+           '</div>';
+      });
+    }else{
+      h+='<div class="note-empty">🌟 全問 ○ でした</div>';
+    }
+    h+='<div class="btn-grid g1"><button class="accent" onclick="runAgain()">🔄 もう一回</button></div>'+
+       '<div class="btn-grid g1"><button onclick="runQuit()">← 戻る</button></div>';
+    return h;
+  }
+  // 問題カード
+  const q=r.queue[r.i],it=q.it;
+  const w=r.kind==='weak'?weakById(it.weak):null;
+  let h='<div class="drill-top"><button class="note-act" onclick="runQuit()">← やめる</button>'+
+        '<span class="drill-prog">'+(r.i+1)+' / '+r.queue.length+(q.re?'　もう一度':'')+'</span></div>';
+  h+='<div class="note-card drill-card">';
+  h+='<div class="drill-label">'+noteEsc(r.kind==='weak'?(w?w.title:it.category):'教わった表現')+'</div>';
+  if(q.mode==='jp'){
+    h+='<div class="drill-jp">'+noteEsc(it.jp)+'</div>';
+    if(!r.shown)h+='<div class="drill-hint">英語で言ってください</div>';
+  }else{
+    h+='<div class="note-said drill-said">❌ '+noteEsc(it.said)+'</div>';
+    if(!r.shown)h+='<div class="drill-hint">声に出して直してください</div>';
+  }
+  if(r.shown){
+    if(r.kind==='phrase'){
+      h+='<div class="note-fixed drill-fixed">✅ '+noteEsc(it.en)+'</div>';
+      if(it.example)h+='<div class="drill-ex">'+noteEsc(it.example)+'</div>';
+      if(it.note)h+='<div class="note-point">'+noteEsc(it.note)+'</div>';
+      h+='<div class="note-actions"><button class="note-act" onclick="runSpeak(\'en\',event)">🔊 表現</button>'+
+         (it.example?'<button class="note-act" onclick="runSpeak(\'ex\',event)">🔊 例文</button>':'')+'</div>';
+    }else{
+      if(q.mode==='jp')h+='<div class="note-said">❌ '+noteEsc(it.said)+'</div>';
+      h+='<div class="note-fixed drill-fixed">✅ '+noteEsc(it.fixed)+'</div>';
+      if(it.point)h+='<div class="note-point">'+noteEsc(it.point)+'</div>';
+      if(w&&w.tip)h+='<div class="drill-tip">💡 '+noteEsc(w.tip)+'</div>';
+      const rl=noteRuleIds(it).concat(String((w&&w.related_rules)||'').split(',').map(s=>s.trim()).filter(Boolean));
+      const uniq=rl.filter((x,i)=>rl.indexOf(x)===i);
+      if(uniq.length){
+        h+='<div class="note-links"><span class="note-links-label">関連ルール</span>';
+        uniq.forEach(id=>{h+='<button class="note-link" onclick="noteJump(\'rule\',\''+noteEsc(id)+'\')">'+noteEsc(id)+' '+noteEsc(noteRuleTitle(id))+'</button>';});
+        h+='</div>';
+      }
+      h+='<div class="note-actions"><button class="note-act" onclick="runSpeak(\'fixed\',event)">🔊 読み上げ</button></div>';
+    }
+  }
+  h+='</div>';
+  if(!r.shown){
+    h+='<div class="btn-grid g1 drill-bottom"><button class="accent drill-big" onclick="runReveal()">👁 答えを見る</button></div>';
+  }else{
+    h+='<div class="score-grid drill-bottom">'+
+       '<button class="btn-x" onclick="runGrade(\'x\')">✗</button>'+
+       '<button class="btn-d" onclick="runGrade(\'d\')">△</button>'+
+       '<button class="btn-o" onclick="runGrade(\'o\')">○</button></div>';
+  }
+  return h;
+}
+function drillSizeHTML(){
+  return '<div class="note-frow"><span class="note-flabel">問題数</span><div class="seg">'+
+    [5,10,20].map(n=>'<button class="seg-btn'+(drillSize===n?' active':'')+'" onclick="drillSetSize('+n+')">'+n+'問</button>').join('')+
+    '</div></div>';
+}
+function drillSetSize(n){drillSize=n;drillSaveLogs();noteRender();}
+
+// ---------- 🎯 苦手ドリル ----------
+function drillStartAuto(){
+  const items=drillPickAuto(drillSize);
+  if(!items.length){document.getElementById('note-msg').textContent='いま出せる問題がありません。';return;}
+  weakRun=runNew('weak',items,'おまかせ',()=>drillPickAuto(drillSize));
+  noteRender();
+}
+function drillStartType(wid){
+  const w=weakById(wid);
+  const items=drillPickType(wid,drillSize);
+  if(!items.length){document.getElementById('note-msg').textContent='この型の問題がまだありません。';return;}
+  weakRun=runNew('weak',items,w?w.title:wid,()=>drillPickType(wid,drillSize));
+  noteRender();
+}
+function noteRenderWeak(){
+  const fil=document.getElementById('note-filters'),list=document.getElementById('note-list');
+  fil.innerHTML='';
+  if(numRun){list.innerHTML=numHTML();return;}
+  if(weakRun){list.innerHTML=runHTML(weakRun);return;}
+  let h='';
+  const hasItems=drillItems().length>0;
+  if(hasItems){
+    h+=drillSizeHTML();
+    h+='<div class="btn-grid g1"><button class="accent drill-big" onclick="drillStartAuto()">▶ おまかせで始める</button></div>';
+  }
+  h+='<div class="btn-grid g1"><button onclick="numStartMenu()">🔢 数字ドリル(聞き分け・言い分け)</button></div>';
+  if(!noteWeak.length||!hasItems){
+    h+='<div class="note-empty">苦手ドリルのデータがありません。<br>上の「⚙️ データを更新」から<br>weak.tsv と、weak 列のある corrections.tsv を取り込んでください。<br>(数字ドリルはデータなしで使えます)</div>';
+  }
+  if(noteWeak.length){
+    h+='<div class="drill-sub">いまの苦手(タップでその型だけ)</div>';
+    weakSorted().forEach(w=>{
+      h+='<div class="note-card drill-type" onclick="drillStartType(\''+noteEsc(w.id)+'\')">'+
+         '<div class="note-head"><span class="note-pri-no">'+noteEsc(w.rank)+'</span><span class="note-title">'+noteEsc(w.title)+'</span></div>'+
+         (w.tip?'<div class="drill-tip" style="margin-bottom:0">'+noteEsc(w.tip)+'</div>':'')+
+         '</div>';
+    });
+  }
+  list.innerHTML=h;
+}
+
+// ---------- 💡 教わった表現 ----------
+function phraseStart(){
+  const items=phrasePick(drillSize);
+  if(!items.length){document.getElementById('note-msg').textContent='いま出せる表現がありません。';return;}
+  phraseRun=runNew('phrase',items,'教わった表現',()=>phrasePick(drillSize));
+  noteRender();
+}
+function phraseSpeak(id,which,ev){
+  if(ev&&ev.stopPropagation)ev.stopPropagation();
+  const p=notePhrases.filter(x=>x.id===id)[0];if(!p)return;
+  speak(which==='ex'?p.example:p.en,1.0,null);
+}
+function noteSortPhrase(a,b){
+  const d=String(b.date||'').localeCompare(String(a.date||''));
+  return d!==0?d:String(b.id||'').localeCompare(String(a.id||''));
+}
+function noteRenderPhrase(q){
+  const fil=document.getElementById('note-filters'),list=document.getElementById('note-list');
+  if(phraseRun){fil.innerHTML='';list.innerHTML=runHTML(phraseRun);return;}
+  if(!notePhrases.length){
+    fil.innerHTML='';
+    list.innerHTML='<div class="note-empty">教わった表現がありません。<br>上の「⚙️ データを更新」から<br>phrases_learned.tsv を取り込んでください。</div>';
+    return;
+  }
+  fil.innerHTML=drillSizeHTML()+'<div class="btn-grid g1"><button class="accent drill-big" onclick="phraseStart()">▶ 日本語→英語で練習する</button></div>';
+  const rows=notePhrases.slice().sort(noteSortPhrase).filter(p=>noteMatch(p,q,['en','jp','example','note','teacher','date']));
+  if(!rows.length){list.innerHTML='<div class="note-empty">条件に合う表現がありません。</div>';return;}
+  list.innerHTML=rows.map(p=>{
+    const done=(phraseLog[p.id]||{}).streak>=3;
+    return '<div class="note-card'+(done?' done':'')+'" onclick="phraseSpeak(\''+noteEsc(p.id)+'\',\'en\',event)">'+
+      '<div class="note-head"><span class="note-tag">'+noteEsc(p.date)+'</span>'+(done?'<span class="note-tag note-done-tag">✓</span>':'')+
+      '<span class="note-meta">'+noteEsc(p.teacher)+'</span></div>'+
+      '<div class="note-point" style="margin-bottom:6px">'+noteEsc(p.jp)+'</div>'+
+      '<div class="note-fixed">🔊 '+noteEsc(p.en)+'</div>'+
+      (p.example?'<div class="drill-ex">'+noteEsc(p.example)+'</div>':'')+
+      (p.note?'<div class="note-point">'+noteEsc(p.note)+'</div>':'')+
+      (p.example?'<div class="note-actions"><button class="note-act" onclick="phraseSpeak(\''+noteEsc(p.id)+'\',\'ex\',event)">🔊 例文</button></div>':'')+
+      '</div>';
+  }).join('');
+}
+
+// ---------- 🔢 数字ドリル（データ不要・英国式の読み方）----------
+const NUM_ONES=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
+const NUM_TENS=['','','twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety'];
+const NUM_STRESS={13:'thir-TEEN',14:'four-TEEN',15:'fif-TEEN',16:'six-TEEN',17:'seven-TEEN',18:'eigh-TEEN',19:'nine-TEEN',
+  30:'THIR-ty',40:'FOR-ty',50:'FIF-ty',60:'SIX-ty',70:'SEV-en-ty',80:'EIGH-ty',90:'NINE-ty'};
+function numUnder100(n){return n<20?NUM_ONES[n]:NUM_TENS[Math.floor(n/10)]+(n%10?'-'+NUM_ONES[n%10]:'');}
+function numUnder1000(n){
+  const h=Math.floor(n/100),r=n%100;
+  if(!h)return numUnder100(r);
+  return NUM_ONES[h]+' hundred'+(r?' and '+numUnder100(r):'');
+}
+// 英国式：hundred のあとに and、1000 未満の端数が 100 未満なら and でつなぐ
+function numWordsGB(n){
+  n=Math.floor(n);
+  if(n===0)return 'zero';
+  const parts=[];let rest=n;
+  const big=[[1e9,'billion'],[1e6,'million'],[1e3,'thousand']];
+  big.forEach(([v,name])=>{
+    if(rest>=v){parts.push(numUnder1000(Math.floor(rest/v))+' '+name);rest%=v;}
+  });
+  if(rest){parts.push((parts.length&&rest<100?'and ':'')+numUnder1000(rest));}
+  return parts.join(' ');
+}
+function numYearGB(y){
+  if(y>=2000&&y<2010)return 'two thousand'+(y>2000?' and '+NUM_ONES[y-2000]:'');
+  const hi=Math.floor(y/100),lo=y%100;
+  return numUnder100(hi)+' '+(lo===0?'hundred':lo<10?'oh '+NUM_ONES[lo]:numUnder100(lo));
+}
+function numDecimalGB(x){
+  const s=String(x),p=s.split('.');
+  return numWordsGB(Number(p[0]))+(p[1]?' point '+p[1].split('').map(d=>NUM_ONES[Number(d)]).join(' '):'');
+}
+function numFmt(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,',');}
+function rnd(a,b){return a+Math.floor(Math.random()*(b-a+1));}
+const NUM_PAIRS=[[13,30],[14,40],[15,50],[16,60],[17,70],[18,80],[19,90]];
+function numSayItems(){
+  const out=[];
+  for(let i=0;i<3;i++){const p=NUM_PAIRS[rnd(0,6)],n=p[rnd(0,1)];
+    out.push({disp:String(n),words:NUM_ONES[n]||NUM_TENS[n/10],hint:NUM_STRESS[n]+(n<20?'(後ろを強く・長く)':'(最初を強く)')});}
+  for(let i=0;i<3;i++){
+    const kind=rnd(0,2);
+    const n=kind===0?rnd(100,999):kind===1?rnd(1001,9999):rnd(101,999)*1000;
+    out.push({disp:numFmt(n),words:numWordsGB(n),hint:'hundred のあとに and を入れる(英国式)'});
+  }
+  for(let i=0;i<2;i++){
+    const y=[rnd(1985,1999),rnd(2000,2009),rnd(2010,2030)][rnd(0,2)];
+    out.push({disp:String(y)+'年',words:numYearGB(y),hint:y>=2000&&y<2010?'2000〜2009年は two thousand and 〜':'2桁ずつ区切って読む'});
+  }
+  for(let i=0;i<2;i++){
+    const v=(rnd(11,99)+rnd(1,9)/10);
+    const s=v.toFixed(1);
+    out.push({disp:s+'%',words:numDecimalGB(s)+' per cent',hint:'小数点は point、% は per cent'});
+  }
+  return shuffle(out);
+}
+function numListenItems(){
+  const out=[];
+  for(let i=0;i<10;i++){const p=NUM_PAIRS[rnd(0,6)];out.push({pair:p,target:p[rnd(0,1)]});}
+  return out;
+}
+function numWordOf(n){return n<20?NUM_ONES[n]:NUM_TENS[n/10];}
+function numStartMenu(){numRun={type:'menu'};noteRender();}
+function numStart(type){
+  numRun={type:type,items:type==='listen'?numListenItems():numSayItems(),i:0,shown:false,ans:null,res:[]};
+  noteRender();
+  if(type==='listen')numPlay();
+}
+function numPlay(ev){
+  if(ev&&ev.stopPropagation)ev.stopPropagation();
+  if(!numRun||numRun.type!=='listen')return;
+  const it=numRun.items[numRun.i];if(!it)return;
+  speak(numWordOf(it.target),0.95,null);
+}
+function numChoose(n){
+  if(!numRun||numRun.ans!==null)return;
+  const it=numRun.items[numRun.i];
+  numRun.ans=n;numRun.res.push(n===it.target?'o':'x');
+  noteRender();
+}
+function numNext(){
+  numRun.i++;numRun.shown=false;numRun.ans=null;
+  noteRender();
+  if(numRun.type==='listen'&&numRun.i<numRun.items.length)numPlay();
+}
+function numReveal(){numRun.shown=true;noteRender();}
+function numSpeakWords(ev){
+  if(ev&&ev.stopPropagation)ev.stopPropagation();
+  const it=numRun&&numRun.items[numRun.i];if(it)speak(it.words,1.0,null);
+}
+function numGrade(g){numRun.res.push(g);numNext();}
+function numQuit(){numRun=null;noteRender();}
+function numHTML(){
+  const r=numRun;
+  if(r.type==='menu'){
+    return '<div class="drill-top"><button class="note-act" onclick="numQuit()">← 戻る</button></div>'+
+      '<div class="drill-sub">🔢 数字ドリル</div>'+
+      '<div class="btn-grid g1"><button class="accent drill-big" onclick="numStart(\'listen\')">👂 聞き分け(13 と 30 など)</button></div>'+
+      '<div class="btn-grid g1"><button class="accent drill-big" onclick="numStart(\'say\')">🗣 言い分け(大きな数・西暦・%)</button></div>'+
+      '<div class="drill-tip">-teen は後ろを強く長く(fif-TEEN)、-ty は最初を強く(FIF-ty)。</div>';
+  }
+  if(r.i>=r.items.length){
+    const c=g=>r.res.filter(x=>x===g).length;
+    return '<div class="drill-label">'+(r.type==='listen'?'聞き分け':'言い分け')+' の結果</div>'+
+      '<div class="result-grid">'+
+      '<div class="result-item"><div class="result-big" style="color:var(--green)">'+c('o')+'</div><div class="result-tiny">○</div></div>'+
+      (r.type==='say'?'<div class="result-item"><div class="result-big" style="color:var(--amber)">'+c('d')+'</div><div class="result-tiny">△</div></div>':'')+
+      '<div class="result-item"><div class="result-big" style="color:var(--red)">'+c('x')+'</div><div class="result-tiny">✗</div></div>'+
+      '</div>'+
+      '<div class="btn-grid g1"><button class="accent" onclick="numStart(\''+r.type+'\')">🔄 もう一回</button></div>'+
+      '<div class="btn-grid g1"><button onclick="numStartMenu()">← 数字ドリルへ</button></div>';
+  }
+  const it=r.items[r.i];
+  let h='<div class="drill-top"><button class="note-act" onclick="numStartMenu()">← やめる</button>'+
+        '<span class="drill-prog">'+(r.i+1)+' / '+r.items.length+'</span></div>';
+  if(r.type==='listen'){
+    h+='<div class="note-card drill-card"><div class="drill-label">聞き分け</div>'+
+       '<div class="drill-hint">聞こえた数字を選んでください</div>'+
+       '<div class="btn-grid g1"><button onclick="numPlay(event)">🔊 もう一度聞く</button></div>';
+    if(r.ans!==null){
+      const ok=r.ans===it.target;
+      h+='<div class="drill-jp" style="color:'+(ok?'var(--green)':'var(--red)')+'">'+(ok?'○ 正解':'✗ 不正解')+'</div>'+
+         '<div class="note-point">聞こえたのは '+it.target+'('+NUM_STRESS[it.target]+')</div>'+
+         '<div class="drill-tip">'+it.pair[0]+' = '+NUM_STRESS[it.pair[0]]+' / '+it.pair[1]+' = '+NUM_STRESS[it.pair[1]]+'</div>';
+    }
+    h+='</div>';
+    if(r.ans===null){
+      h+='<div class="score-grid drill-bottom" style="grid-template-columns:1fr 1fr">'+
+         it.pair.map(n=>'<button class="drill-num-btn" onclick="numChoose('+n+')">'+n+'</button>').join('')+'</div>';
+    }else{
+      h+='<div class="btn-grid g1 drill-bottom"><button class="accent drill-big" onclick="numNext()">次へ →</button></div>';
+    }
+    return h;
+  }
+  h+='<div class="note-card drill-card"><div class="drill-label">言い分け</div>'+
+     '<div class="drill-numdisp">'+noteEsc(it.disp)+'</div>';
+  if(!r.shown)h+='<div class="drill-hint">英語で声に出してください</div>';
+  else h+='<div class="note-fixed drill-fixed">✅ '+noteEsc(it.words)+'</div>'+
+          '<div class="drill-tip">'+noteEsc(it.hint)+'</div>'+
+          '<div class="note-actions"><button class="note-act" onclick="numSpeakWords(event)">🔊 読み上げ</button></div>';
+  h+='</div>';
+  if(!r.shown)h+='<div class="btn-grid g1 drill-bottom"><button class="accent drill-big" onclick="numReveal()">👁 答えを見る</button></div>';
+  else h+='<div class="score-grid drill-bottom">'+
+          '<button class="btn-x" onclick="numGrade(\'x\')">✗</button>'+
+          '<button class="btn-d" onclick="numGrade(\'d\')">△</button>'+
+          '<button class="btn-o" onclick="numGrade(\'o\')">○</button></div>';
+  return h;
+}
+
+// ---------- データの削除（2回押すと実行）----------
+function noteDelete(kind){
+  if(noteDelArm!==kind){noteDelArm=kind;noteRender();return;}
+  noteDelArm=null;
+  if(kind==='corr'){noteCorr=[];}
+  else{noteCorr=[];noteRules=[];noteLessons=[];noteWeak=[];notePhrases=[];}
+  weakRun=null;phraseRun=null;
+  noteSave();noteRender();
+  document.getElementById('note-msg').textContent=kind==='corr'?'指摘一覧を消しました。':'データを消しました。(覚えた・採点の記録は残っています)';
+}
+
 noteLoad();
 </script>
 </body>
