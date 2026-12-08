@@ -106,6 +106,8 @@
   .drill-num-btn { font-size: 30px; font-weight: 700; padding: 22px 8px; border-radius: 14px; }
   .note-lock { border-color: var(--accent); }
   .note-lock .note-search { margin: 12px 0 10px; font-size: 16px; }
+  .tts-diag { border-color: var(--accent); }
+  .tts-log { font-family: ui-monospace, Menlo, monospace; font-size: 12px; line-height: 1.6; color: var(--text); background: var(--surface2); border-radius: 8px; padding: 8px 10px; }
   .note-del { font-family: var(--font); font-size: 11px; padding: 8px 10px; border-radius: 9px; border: 1px solid rgba(248,113,113,0.35); background: transparent; color: var(--red); cursor: pointer; -webkit-appearance: none; }
   .note-del.armed { background: var(--red); color: #0f0f13; }
   .note-import { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
@@ -360,6 +362,8 @@
       <button class="seg-btn" id="nt-phrase" onclick="noteTab('phrase')">💡 教わった表現</button>
     </div>
 
+    <div class="note-import" style="margin-bottom:8px"><button class="note-upd" onclick="ttsTest()">🔊 音声テスト</button></div>
+    <div class="note-card tts-diag" id="tts-diag" style="display:none"></div>
     <div id="note-import-wrap"></div>
     <div class="note-msg" id="note-msg"></div>
 
@@ -1525,23 +1529,42 @@ let voiceGender='female';
 // iOS は既定で speechSynthesis を着信音系の扱いにするため、マナーモードで無音になる。
 // 最初のタップで (1) オーディオセッションを playback にし (2) 無音クリップを鳴らして
 // メディア再生に切り替える。
-let audioUnlocked=false;
-function unlockAudio(){
-  if(audioUnlocked)return;
-  audioUnlocked=true;
-  try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
+let audioUnlocked=false, silentClip=null;
+let ttsCur=null, ttsPlaying=false, ttsLog=[];
+// iPhone で消音スイッチが入っていても声を出すための準備。読み上げのたびに、タップの中で呼ぶ。
+// (1) ページの音声の扱いを「メディア再生」にする (2) ごく短い無音を鳴らして、その扱いを有効にする
+function primeMediaSession(){
+  try{ if(navigator.audioSession&&navigator.audioSession.type!=='playback') navigator.audioSession.type='playback'; }catch(e){}
   try{
-    const a=document.createElement('audio');
-    a.setAttribute('playsinline','');
-    a.src='data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
-    a.volume=0.01;
-    const p=a.play();
+    if(!silentClip){
+      silentClip=document.createElement('audio');
+      silentClip.setAttribute('playsinline','');
+      silentClip.preload='auto';
+      silentClip.src='data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
+    }
+    silentClip.currentTime=0;
+    const p=silentClip.play();
     if(p&&p.catch)p.catch(()=>{});
   }catch(e){}
-  try{ if(synth){const u=new SpeechSynthesisUtterance(' ');u.volume=0;synth.speak(u);} }catch(e){}
+}
+// 最初のタップで読み上げを解禁する（iPhone は、タップの中で始めた読み上げしか許さない）。
+// ここで入れる無音の発話は「読み上げ中」と見なさない（speak は自分の再生状態だけを見る）。
+function unlockAudio(){
+  primeMediaSession();
+  if(audioUnlocked)return;
+  audioUnlocked=true;
+  try{ if(synth&&!ttsCur){const u=new SpeechSynthesisUtterance('a');u.volume=0;u.rate=2;synth.speak(u);} }catch(e){}
 }
 document.addEventListener('touchend',unlockAudio,true);
 document.addEventListener('click',unlockAudio,true);
+// 音声テスト用の記録
+function ttsNote(s){
+  const t=new Date();
+  ttsLog.push(String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0')+':'+String(t.getSeconds()).padStart(2,'0')+' '+s);
+  if(ttsLog.length>6)ttsLog.shift();
+  const el=document.getElementById('tts-diag');
+  if(el&&el.style.display!=='none')el.innerHTML=ttsDiagHTML();
+}
 // 読み上げ・採点用に ~ / ... / 末尾記号を除去
 function ttsText(s){
   return String(s||'')
@@ -1754,19 +1777,39 @@ function setDisabled(listen,play,s07,half,stop){
   document.getElementById('btn-stop').disabled=stop;
 }
 function speak(text,rate,onEnd){
+  if(!synth){ttsNote('この端末は読み上げに対応していません');if(onEnd)onEnd();return;}
   unlockAudio();
+  const u=new SpeechSynthesisUtterance(ttsText(text));
+  u.lang='en-GB';u.rate=rate;
+  const gv=enGBVoice||pickEnGBVoice();
+  if(gv)u.voice=gv;
+  let started=false,finished=false,retrying=false;
+  const fin=()=>{
+    if(finished)return;finished=true;
+    if(ttsCur===u){ttsCur=null;ttsPlaying=false;}
+    if(onEnd)onEnd();
+  };
+  u.onstart=()=>{started=true;ttsPlaying=true;ttsNote('再生開始('+(u.voice?u.voice.name:'端末の既定の声')+')');};
+  u.onend=()=>{if(retrying)return;ttsNote('再生終了');fin();};
+  u.onerror=e=>{if(retrying)return;const c=(e&&e.error)||'';if(c!=='interrupted'&&c!=='canceled')ttsNote('エラー: '+c);fin();};
   const go=()=>{
-    const u=new SpeechSynthesisUtterance(ttsText(text));
-    u.lang='en-GB';u.rate=rate;
-    const gv=enGBVoice||pickEnGBVoice();
-    if(gv)u.voice=gv;
-    u.onend=onEnd||null;u.onerror=onEnd||null;
+    if(ttsCur!==u){fin();return;}   // 待っている間に別の🔊が押されたら、この読み上げは取り消す
     try{synth.resume();}catch(e){}
     synth.speak(u);
+    // 1.5秒たっても始まらないときは、詰まりを解いて1回だけやり直す
+    setTimeout(()=>{
+      if(started||finished||ttsCur!==u)return;
+      ttsNote('始まらないので、やり直します');
+      retrying=true;
+      try{synth.cancel();}catch(e){}
+      setTimeout(()=>{retrying=false;if(!finished&&ttsCur===u){try{synth.resume();}catch(e){}synth.speak(u);}},80);
+    },1500);
   };
-  // iOS では cancel() の直後に speak() すると無音になることがあるため、
-  // 鳴っているときだけ止めて、少し待ってから話す。
-  if(synth.speaking||synth.pending){synth.cancel();setTimeout(go,90);}
+  // 自分の読み上げが実際に鳴っている最中だけ、止めて少し待ってから話す。
+  // それ以外は、タップの中でそのまま話す（iPhone はタップの中で始めた読み上げしか許さない）。
+  const busy=ttsPlaying&&ttsCur;
+  ttsCur=u;
+  if(busy){ttsPlaying=false;synth.cancel();setTimeout(go,90);}
   else go();
 }
 function doListen(rate){
@@ -2119,6 +2162,7 @@ function waitForSpeech(text,lang,rate){
   return new Promise(resolve=>{
     if(audioStopFlag){resolve();return;}
     unlockAudio();
+    ttsCur=null;ttsPlaying=false;
     const u=new SpeechSynthesisUtterance(text);
     u.lang=lang;u.rate=rate;
     if(lang.indexOf('ja')===0){
@@ -2278,6 +2322,8 @@ function noteSave(){
     localStorage.setItem('note_view',noteView);
   }catch(e){}
 }
+// onclick に文字列を渡すときは JSON にしてから HTML 用に変換する（I'm などの ' で壊れない）
+function noteArg(v){return noteEsc(JSON.stringify(String(v==null?'':v)));}
 function noteEsc(s){
   return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
     .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -2404,6 +2450,25 @@ function noteToggleLearned(id,ev){
   else noteLearned[id]=1;
   noteSave();noteRender();
 }
+function ttsDiagHTML(){
+  const vs=synth?synth.getVoices():[];
+  const gb=vs.filter(v=>v.lang&&v.lang.replace('_','-').toLowerCase().indexOf('en-gb')===0);
+  const cur=enGBVoice||pickEnGBVoice();
+  return '<div class="note-title">🔊 音声テスト</div>'+
+    '<div class="drill-tip" style="margin:6px 0 8px">英語の文を1つ読み上げます。下に「再生開始」と出るかを見てください。</div>'+
+    '<div class="tts-log">'+(ttsLog.length?ttsLog.map(noteEsc).join('<br>'):'(まだ記録がありません)')+'</div>'+
+    '<div class="drill-tip" style="margin-top:8px">使う声: '+noteEsc(cur?cur.name+'('+cur.lang+')':'英国英語の声が見つかりません')+
+    ' / 英国英語の声: '+gb.length+'種類 / メディア再生の設定: '+(navigator.audioSession?'対応':'非対応')+'</div>'+
+    '<div class="drill-tip"><b>「再生開始」と出たのに聞こえない</b> → 本体の消音スイッチ、音量(再生中に音量ボタンで上げる)、Bluetoothイヤホンのつながり先を確かめてください。<br>'+
+    '<b>「再生開始」が出ない</b> → もう一度押してください。それでも出ないときは「設定」→「アクセシビリティ」→「読み上げコンテンツ」→「声」→「英語」で、イギリス英語の声を入れてください。</div>'+
+    '<div class="note-actions"><button class="note-act" onclick="ttsTest()">もう一度</button><button class="note-act" onclick="ttsClose()">閉じる</button></div>';
+}
+function ttsTest(){
+  const el=document.getElementById('tts-diag');
+  if(el){el.style.display='block';el.innerHTML=ttsDiagHTML();}
+  speak('Hello. This is a sound check.',1.0,null);
+}
+function ttsClose(){const el=document.getElementById('tts-diag');if(el)el.style.display='none';}
 function noteSpeak(txt,ev){
   if(ev&&ev.stopPropagation)ev.stopPropagation();
   speak(txt,1.0,null);
@@ -2423,7 +2488,7 @@ function noteChips(label,key,vals,cur){
   let h='<div class="note-frow"><span class="note-flabel">'+label+'</span><div class="note-chips">';
   h+='<button class="note-chip-btn'+(cur===''?' active':'')+'" onclick="noteSetF(\''+key+'\',\'\')">全部</button>';
   vals.forEach(v=>{
-    h+='<button class="note-chip-btn'+(cur===v?' active':'')+'" onclick="noteSetF(\''+key+'\',\''+noteEsc(v).replace(/'/g,"\\'")+'\')">'+noteEsc(v)+'</button>';
+    h+='<button class="note-chip-btn'+(cur===v?' active':'')+'" onclick="noteSetF(\''+key+'\','+noteArg(v)+')">'+noteEsc(v)+'</button>';
   });
   return h+'</div></div>';
 }
@@ -2540,7 +2605,7 @@ function noteCorrCardHTML(c,open){
       s+='</div>';
     }
     s+='<div class="note-actions">'+
-       '<button class="note-act" onclick="noteSpeak(\''+noteEsc(c.fixed).replace(/'/g,"\\'")+'\',event)">🔊 読み上げ</button>'+
+       '<button class="note-act" onclick="noteSpeak('+noteArg(c.fixed)+',event)">🔊 読み上げ</button>'+
        '<button class="note-act'+(done?' on':'')+'" onclick="noteToggleLearned(\''+c.id+'\',event)">'+(done?'✓ 覚えた':'覚えた')+'</button>'+
        '</div>';
   }else{
@@ -2699,7 +2764,7 @@ function noteRenderRule(q){
       s+='<button class="note-link" onclick="noteJump(\'corr\',\''+r.id+'\',\'byrule\')">まとめて見る</button>';
       s+='</div>';
     }
-    if(r.good)s+='<div class="note-actions"><button class="note-act" onclick="noteSpeak(\''+noteEsc(r.good).replace(/'/g,"\\'")+'\',event)">🔊 読み上げ</button></div>';
+    if(r.good)s+='<div class="note-actions"><button class="note-act" onclick="noteSpeak('+noteArg(r.good)+',event)">🔊 読み上げ</button></div>';
     return s+'</div>';
   }).join('');
 }
