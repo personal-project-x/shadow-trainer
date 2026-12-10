@@ -1534,26 +1534,22 @@ let ttsCur=null, ttsPlaying=false, ttsLog=[];
 // iPhone で消音スイッチが入っていても声を出すための準備。読み上げのたびに、タップの中で呼ぶ。
 // (1) ページの音声の扱いを「メディア再生」にする (2) ごく短い無音を鳴らして、その扱いを有効にする
 function primeMediaSession(){
+  // 音の扱いを「メディア再生」にしておく（1回だけ。音声ファイルは鳴らさない）
   try{ if(navigator.audioSession&&navigator.audioSession.type!=='playback') navigator.audioSession.type='playback'; }catch(e){}
-  try{
-    if(!silentClip){
-      silentClip=document.createElement('audio');
-      silentClip.setAttribute('playsinline','');
-      silentClip.preload='auto';
-      silentClip.src='data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
-    }
-    silentClip.currentTime=0;
-    const p=silentClip.play();
-    if(p&&p.catch)p.catch(()=>{});
-  }catch(e){}
 }
 // 最初のタップで読み上げを解禁する（iPhone は、タップの中で始めた読み上げしか許さない）。
 // ここで入れる無音の発話は「読み上げ中」と見なさない（speak は自分の再生状態だけを見る）。
 function unlockAudio(){
   primeMediaSession();
-  if(audioUnlocked)return;
   audioUnlocked=true;
-  try{ if(synth&&!ttsCur){const u=new SpeechSynthesisUtterance('a');u.volume=0;u.rate=2;synth.speak(u);} }catch(e){}
+}
+// 読み上げの準備（画面を切り替えたタップの中で1回だけ）。最初の🔊の前に済ませておくので、🔊は待たされない。
+let ttsWarmed=false, ttsLastCancel=0;
+function ttsWarm(){
+  if(ttsWarmed||!synth||ttsCur)return;
+  ttsWarmed=true;
+  try{refreshEnGBVoice();}catch(e){}
+  try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;synth.speak(u);}catch(e){}
 }
 document.addEventListener('touchend',unlockAudio,true);
 document.addEventListener('click',unlockAudio,true);
@@ -1784,33 +1780,45 @@ function speak(text,rate,onEnd){
   const gv=enGBVoice||pickEnGBVoice();
   if(gv)u.voice=gv;
   let started=false,finished=false,retrying=false;
+  const t0=Date.now();
   const fin=()=>{
     if(finished)return;finished=true;
     if(ttsCur===u){ttsCur=null;ttsPlaying=false;}
     if(onEnd)onEnd();
   };
-  u.onstart=()=>{started=true;ttsPlaying=true;ttsNote('再生開始('+(u.voice?u.voice.name:'端末の既定の声')+')');};
+  u.onstart=()=>{started=true;ttsPlaying=true;ttsNote('再生開始 '+((Date.now()-t0)/1000).toFixed(2)+'秒後('+(u.voice?u.voice.name:'端末の既定の声')+')');};
   u.onend=()=>{if(retrying)return;ttsNote('再生終了');fin();};
   u.onerror=e=>{if(retrying)return;const c=(e&&e.error)||'';if(c!=='interrupted'&&c!=='canceled')ttsNote('エラー: '+c);fin();};
+  let tries=0;
+  const watch=()=>{
+    // 1秒たっても始まらないときは、詰まりを解いてやり直す（2回まで）
+    setTimeout(()=>{
+      if(started||finished||ttsCur!==u)return;
+      if(tries>=2){ttsNote('始まりませんでした');return;}
+      tries++;
+      ttsNote('始まらないので、やり直します('+tries+'回目)');
+      retrying=true;
+      try{synth.cancel();}catch(e){}
+      ttsLastCancel=Date.now();
+      setTimeout(()=>{retrying=false;if(!finished&&ttsCur===u){try{synth.resume();}catch(e){}synth.speak(u);watch();}},250);
+    },1000);
+  };
   const go=()=>{
     if(ttsCur!==u){fin();return;}   // 待っている間に別の🔊が押されたら、この読み上げは取り消す
     try{synth.resume();}catch(e){}
     synth.speak(u);
-    // 1.5秒たっても始まらないときは、詰まりを解いて1回だけやり直す
-    setTimeout(()=>{
-      if(started||finished||ttsCur!==u)return;
-      ttsNote('始まらないので、やり直します');
-      retrying=true;
-      try{synth.cancel();}catch(e){}
-      setTimeout(()=>{retrying=false;if(!finished&&ttsCur===u){try{synth.resume();}catch(e){}synth.speak(u);}},80);
-    },1500);
+    watch();
   };
   // 自分の読み上げが実際に鳴っている最中だけ、止めて少し待ってから話す。
   // それ以外は、タップの中でそのまま話す（iPhone はタップの中で始めた読み上げしか許さない）。
-  const busy=ttsPlaying&&ttsCur;
+  // 「鳴っている」という印が残っていても、端末が実際に話していなければ止めない（止める処理自体が無音の原因になるため）
+  const busy=ttsPlaying&&ttsCur&&(synth.speaking||synth.pending);
+  ttsPlaying=false;
   ttsCur=u;
-  if(busy){ttsPlaying=false;synth.cancel();setTimeout(go,90);}
-  else go();
+  if(busy){synth.cancel();ttsLastCancel=Date.now();}
+  // 止めた直後に話させると無音になることがあるので、最後に止めてから0.25秒はあける
+  const gap=ttsLastCancel+250-Date.now();
+  if(gap>0)setTimeout(go,gap);else go();
 }
 function doListen(rate){
   if(recognition){recognition.stop();recognition=null;}
@@ -1831,6 +1839,7 @@ function setAllListenDisabled(d){
   });
 }
 function doShadow(rate){
+  ttsWarm();
   if(recognition){recognition.stop();recognition=null;}
   spokenBuf='';
   document.getElementById('spoken').textContent='';
@@ -1949,6 +1958,7 @@ let ejShuffle=true;
 let ejSet=[],ejIdx=0,ejScores=[];
 
 function switchTop(mode){
+  ttsWarm();
   if(recognition){try{recognition.stop();}catch(e){}recognition=null;}
   synth.cancel();
   if(topMode==='audio'&&mode!=='audio'){audioStopFlag=true;}
@@ -2428,7 +2438,7 @@ function noteImport(ev){
     rd.readAsText(f);
   });
 }
-function noteTab(t){noteTabCur=t;noteFocus=null;noteLesson=null;noteSweep=false;noteDelArm=null;noteLockArm=false;noteRender();}
+function noteTab(t){ttsWarm();noteTabCur=t;noteFocus=null;noteLesson=null;noteSweep=false;noteDelArm=null;noteLockArm=false;noteRender();}
 function noteSetView(v){noteView=v;noteOpen={};noteSave();noteRender();}
 function noteSetF(k,v){noteF[k]=(noteF[k]===v?'':v);noteRender();}
 function noteSetDate(k,v){noteF[k]=v;noteRender();}
